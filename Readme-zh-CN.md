@@ -12,7 +12,7 @@
 
 ## OneDrive 国际版授权
 
-1. 在 Microsoft Entra 中注册自己的应用，将 `https://openlistapi.atlas.moe/onedrive/callback` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read` 和 OneDrive 文件读写权限。
+1. 在 Microsoft Entra 中注册自己的应用，将 `https://openlistapi.atlas.moe/onedrive/callback` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read` 和 offline_access、Files.ReadWrite.All。
 2. 在 [OAuth2.go](graph/net/http/OAuth2.go) 中，将 `internationalClientID` 替换为自己的应用程序（客户端）ID（Client_ID），将 `internationalClientSecret` 替换为自己的客户端密钥 **值（Secret Value）**。然后用 Go 1.16 或更高版本编译 Ubuntu x86_64 二进制。
 
    ```bash

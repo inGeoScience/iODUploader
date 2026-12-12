@@ -1,5 +1,5 @@
 [简体中文](Readme-zh-CN.md)
-# LightUploader
+# iODUploader
 
 This lightweight uploader builds on MoeClub’s OneDriveUploader and gaowanliang’s LightUploader. This edition supports only global OneDrive and uses OpenList APIPages for OAuth authorization and refresh token retrieval. [MoeClub’s OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader) · [gaowanliang’s LightUploader](https://github.com/gaowanliang/LightUploader)
 

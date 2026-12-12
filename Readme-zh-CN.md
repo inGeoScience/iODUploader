@@ -1,8 +1,7 @@
 # LightUploader
 
-萌咖大佬写了一个 [非常好的版本](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader) ，可惜并没有开源，而且已经好久都没有更新了。这个项目作为从 [DownloadBot](https://github.com/gaowanliang/DownloadBot) 中独立出来的一个简易上传工具，旨在用更轻量化的方式让在各种平台都能快速的向各个网络硬盘上传数据。
+本项目是在萌咖的 OneDriveUploader 和 gaowanliang 的 LightUploader 基础上改进的轻量上传工具。本改进版仅支持 OneDrive 国际版，OAuth 授权和刷新令牌获取使用 OpenList APIPages。[萌咖的 OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader) · [gaowanliang 的 LightUploader](https://github.com/gaowanliang/LightUploader)
 
-- 支持 OneDrive 国际版, 个人版(家庭版)，世纪互联，Google Drive.
 - 支持上传文件和文件夹到指定目录,并保持上传前的目录结构.
 - 支持命令参数使用, 方便外部程序调用.
 - 支持自定义上传分块大小.
@@ -13,30 +12,28 @@
 
 ## OneDrive 国际版授权
 
-1. 打开 [OpenList 授权页](https://openlistapi.atlas.moe)，选择 OneDrive 国际版，关闭「使用 OpenList 提供的参数」，填写应用 ID `自己的Client_ID` 和对应的应用密钥。
-2. 确认 Microsoft Entra 中该应用的 Web 回调地址为 `https://openlistapi.atlas.moe/onedrive/callback`，并已授予 Microsoft Graph 委托权限 `User.Read` 及 OneDrive 文件读写权限。
-3. 在页面完成登录，复制「刷新令牌（Refresh Token）」并运行下列命令。程序会在当前目录生成以账户名命名的 JSON 文件。
+1. 在 Microsoft Entra 中注册自己的应用，将 `https://openlistapi.atlas.moe/onedrive/callback` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read` 和 OneDrive 文件读写权限。
+2. 在 [OAuth2.go](graph/net/http/OAuth2.go) 中，将 `internationalClientID` 替换为自己的应用程序（客户端）ID（Client_ID），将 `internationalClientSecret` 替换为自己的客户端密钥 **值（Secret Value）**。然后用 Go 1.16 或更高版本编译 Ubuntu x86_64 二进制。
 
-```bash
-./LightUploader -a "Refresh_Code"
-./LightUploader -c "账户名.json" -f "待上传文件"
-```
+   ```bash
+   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o LightUploader .
+   ```
 
-Go 1.16 或更高版本可编译 Ubuntu x86_64 二进制。
+3. 在 [OpenList APIPages](https://openlistapi.atlas.moe) 选择 OneDrive 国际版，关闭「使用 OpenList 提供的参数」，填入同一应用的 Client_ID 和 Secret Value。完成登录后，复制页面显示的「刷新令牌（Refresh Token）」。
+4. 将刷新令牌传给 `-a`。程序会在当前目录生成以账户名命名的 JSON 文件，供后续上传使用。
 
-```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o LightUploader .
-```
+   ```bash
+   ./LightUploader -a "Refresh_Code"
+   ./LightUploader -c "账户名.json" -f "待上传文件"
+   ```
 
-国际版首次授权和后续刷新均发送应用密钥。更换该应用的密钥后，可通过环境变量 `LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` 覆盖内置值。由旧应用 ID 签发的令牌需要在新应用下重新获取。含授权码的回调 URL 仍可用 `-a` 传入，必须使用与该应用注册一致的回调地址。
-
-个人版可加 `-v 1`。世纪互联继续使用其回调 URL 和 `-v 2`。Google Drive 使用 `-v 3`。
+更换同一应用的密钥后，可通过环境变量 `LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` 覆盖内置值。更换 Client_ID 后，请用新应用重新获取刷新令牌。
 
 ## 使用
 ```c
 Usage of LightUploader:
   -a string
-        // OneDrive 刷新令牌或含授权码的回调 URL
+        // OpenList APIPages 获取的 OneDrive 刷新令牌
   -b string
         // 自定义上传分块大小, 可以提高网络吞吐量, 受限于磁盘性能和网络速度.
   -c string
@@ -58,8 +55,6 @@ Usage of LightUploader:
         // 使用Telegram机器人实时监控上传，此处需填写接收人的userID，形如123456789
   -m int
         // 选择模式，0为替换网盘中同名文件，1为跳过，默认为0
-  -v int
-        // 选择版本，其中0为 OneDrive 国际版，1为 OneDrive 个人版(家庭版)，2为 OneDrive 世纪互联，3为Google Drive，默认为0
 ```
 
 ## 配置
@@ -73,7 +68,7 @@ Usage of LightUploader:
     "ThreadNum": 2,
     // 最大上传分块大小.(每次上传文件的最大分块大小,网络不好建议调低. 单位:MB)
     "BlockSize": 10,
-    // 如果是中国版(世纪互联), 此项应为 true.
+    // 国际版使用 false
     "MainLand": false,
     //软件语言
     "Language": "zh-CN",

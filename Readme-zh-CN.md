@@ -1,4 +1,4 @@
-# LightUploader
+# iODUploader
 
 本项目是在萌咖的 OneDriveUploader 和 gaowanliang 的 LightUploader 基础上改进的轻量上传工具。本改进版仅支持 OneDrive 国际版，OAuth 授权和刷新令牌获取使用 OpenList APIPages。[萌咖的 OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader) · [gaowanliang 的 LightUploader](https://github.com/gaowanliang/LightUploader)
 

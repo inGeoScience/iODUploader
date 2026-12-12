@@ -16,7 +16,7 @@ This lightweight uploader builds on MoeClub’s OneDriveUploader and gaowanliang
 
 ## OneDrive authorization
 
-1. Register your own app in Microsoft Entra. Add `https://openlistapi.atlas.moe/onedrive/callback` as a Web redirect URI and grant delegated Microsoft Graph permissions for `User.Read` and OneDrive file read/write access.
+1. Register your own app in Microsoft Entra. Add `https://openlistapi.atlas.moe/onedrive/callback` as a Web redirect URI and grant delegated Microsoft Graph permissions for `User.Read`, offline_access and Files.ReadWrite.All.
 2. In [OAuth2.go](graph/net/http/OAuth2.go), replace `internationalClientID` with your application (client) ID (Client_ID) and `internationalClientSecret` with your client secret **Value**. Then build for Ubuntu x86_64 with Go 1.16 or later.
 
    ```bash

@@ -31,8 +31,7 @@ This lightweight uploader builds on MoeClub’s OneDriveUploader and gaowanliang
    ./LightUploader -c "account.json" -f "file-to-upload"
    ```
 
-If you rotate the secret for the same app, set `LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` to override the built-in value. If you change the Client_ID, obtain a new refresh token using the new app.
-
+`LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` is read whenever a token request is initiated for the international version of OneDrive. It is accessed during the initial `-a` (authentication) run, as well as whenever a token refresh is required for subsequent uploads. The application uses `os.Getenv` to retrieve this value from the current process's environment variables. If the value is non-empty, it replaces the `client_secret` sent to Microsoft for that specific request; if it is empty or unset, a built-in key is used instead. This process does not write to any environment variables, nor does it modify the system or current shell environment.
 ## Use
 ```c
 Usage of LightUploader:

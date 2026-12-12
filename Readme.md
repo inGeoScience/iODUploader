@@ -1,11 +1,10 @@
 [简体中文](Readme-zh-CN.md)
 # LightUploader
 
-MoeClub wrote a [very good version](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader), but unfortunately it's not open source and hasn't been updated in a while. This project is a simple upload tool separate from [DownloadBot](https://github.com/gaowanliang/DownloadBot), designed to be a lightweight way to quickly upload data to various network drives on all platforms.
+This lightweight uploader builds on MoeClub’s OneDriveUploader and gaowanliang’s LightUploader. This edition supports only global OneDrive and uses OpenList APIPages for OAuth authorization and refresh token retrieval. [MoeClub’s OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader) · [gaowanliang’s LightUploader](https://github.com/gaowanliang/LightUploader)
 
 ## Features
 
-- Supports OneDrive Business, Personal (Home) versions, 21vianet (CN) version, Google Drive.
 - Support for uploading files and folders to specified directories, keeping the directory structure as it was before the upload.
 - Supports the use of command parameters for external applications.
 - Support for customising the upload chunk size.
@@ -17,30 +16,28 @@ MoeClub wrote a [very good version](https://github.com/MoeClub/OneList/tree/mast
 
 ## OneDrive authorization
 
-Open the [OpenList token page](https://openlistapi.atlas.moe), select the matching international OneDrive account type, and disable the option to use OpenList's default credentials. Enter client ID `自己的Client_ID` and its application secret. Register `https://openlistapi.atlas.moe/onedrive/callback` as a Web redirect URI in Microsoft Entra and grant delegated Microsoft Graph permissions for `User.Read` and file read/write access.
+1. Register your own app in Microsoft Entra. Add `https://openlistapi.atlas.moe/onedrive/callback` as a Web redirect URI and grant delegated Microsoft Graph permissions for `User.Read` and OneDrive file read/write access.
+2. In [OAuth2.go](graph/net/http/OAuth2.go), replace `internationalClientID` with your application (client) ID (Client_ID) and `internationalClientSecret` with your client secret **Value**. Then build for Ubuntu x86_64 with Go 1.16 or later.
 
-Complete sign-in and copy the **Refresh Token** from the page. The first command creates an account-named JSON file in the current directory.
+   ```bash
+   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o LightUploader .
+   ```
 
-```bash
-./LightUploader -a "Refresh_Code"
-./LightUploader -c "account.json" -f "file-to-upload"
-```
+3. Open [OpenList APIPages](https://openlistapi.atlas.moe), select the global OneDrive option for your account, and turn off the option to use OpenList’s default credentials. Enter the Client_ID and Secret Value for the same app. After signing in, copy the **Refresh Token** displayed on the page.
+4. Pass the refresh token to `-a`. LightUploader creates an account-named JSON configuration file in the current directory for subsequent uploads.
 
-Build for Ubuntu x86_64 with Go 1.16 or later.
+   ```bash
+   ./LightUploader -a "Refresh_Code"
+   ./LightUploader -c "account.json" -f "file-to-upload"
+   ```
 
-```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o LightUploader .
-```
-
-The application secret is sent during setup and subsequent token refreshes. Set `LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` to override the bundled value after rotating the app secret. Obtain a fresh token for the new client ID if the existing token was issued to the previous app. The `-a` option also accepts a callback URL containing an authorization code issued for the registered redirect URI.
-
-Use `-v 1` for OneDrive Personal. For OneDrive 21Vianet, pass its callback URL and `-v 2`. For Google Drive, use `-v 3`.
+If you rotate the secret for the same app, set `LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` to override the built-in value. If you change the Client_ID, obtain a new refresh token using the new app.
 
 ## Use
 ```c
 Usage of LightUploader:
   -a string
-        //OneDrive refresh token or OAuth callback URL.
+        //OneDrive refresh token from OpenList APIPages.
   -b string
         //Set block size. [Unit: M; 5<=b<=60;] (default "10")
   -c string
@@ -62,8 +59,6 @@ Usage of LightUploader:
         // Use the Telegram bot to monitor uploads in real time, here you need to fill in the recipient's userID, shaped like 123456789
   -m int
         // Select the mode, 0 is to replace the file with the same name in cloud drive, 1 is to skip, the default is 0
-  -v int
-        // Select the version, where 0 is the OneDrive Business version and 1 is the OneDrive Personal (Home) version, 2 is OneDrive 21vianet (CN) version, 3 is Google Drive, the default is 0
 ```
 
 ## Config
@@ -76,9 +71,7 @@ Usage of LightUploader:
     "ThreadNum": 2,
     // Maximum upload chunk size. (The maximum chunk size for each file upload, it is recommended to reduce it if the network is not good. Unit: MB)
     "BlockSize": 10,
-    // Maximum single file size. (Currently: 100GB single file limit for Personal Edition (Home Edition); 15GB single file limit for other editions, Microsoft will update to 100GB over time. Unit: GB)
-    "SigleFile": 100,
-    // If this is the Chinese version (CenturyLink), this should be true.
+    // Use false for global OneDrive.
     "MainLand": false,
     //Software language
     "Language": "zh-CN",

@@ -27,7 +27,7 @@
    ./LightUploader -c "账户名.json" -f "待上传文件"
    ```
 
-更换同一应用的密钥后，可通过环境变量 `LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET` 覆盖内置值。更换 Client_ID 后，请用新应用重新获取刷新令牌。
+LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET 在 OneDrive 国际版每次发起令牌请求时读取。首次运行 -a 会读取，后续上传需要刷新令牌时也会重新读取。正式程序使用 os.Getenv 读取当前进程的环境变量。值非空时，只替换该次请求发送给微软的 client_secret；值为空或未设置时，使用内置密钥。整个过程不会写入环境变量，也不会修改系统或当前 shell 的环境。
 
 ## 使用
 ```c

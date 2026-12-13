@@ -1,6 +1,8 @@
 # iODUploader
 
-本项目是在萌咖的 OneDriveUploader 和 gaowanliang 的 LightUploader 基础上改进的轻量上传工具。本改进版仅支持 OneDrive 国际版，OAuth 授权和刷新令牌获取使用 OpenList APIPages。[萌咖的 OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader) · [gaowanliang 的 LightUploader](https://github.com/gaowanliang/LightUploader)
+本项目是在萌咖[OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader)和gaowanliang[LightUploader](https://github.com/gaowanliang/LightUploader)基础上改进的轻量上传工具。
+
+本改进版仅支持OneDrive国际版，OAuth授权和刷新令牌获取均基于[OpenList APIPages]([https://github.com/inGeoScience/OpenList-APIPages](https://github.com/OpenListTeam/OpenList-APIPages))，该服务可自行搭建。
 
 - 支持上传文件和文件夹到指定目录,并保持上传前的目录结构.
 - 支持命令参数使用, 方便外部程序调用.
@@ -8,26 +10,24 @@
 - 支持多线程上传(多文件同时上传).
 - 支持根据文件大小动态调整重试次数.
 - 支持跳过网盘中已存在的同名文件.
-- 支持通过Telegram Bot实时监控上传进度，方便使用全自动下载脚本时对上传的实时监控
 
 ## OneDrive 国际版授权
 
-1. 在 Microsoft Entra 中注册自己的应用，将 `https://openlistapi.atlas.moe/onedrive/callback` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read` 和 offline_access、Files.ReadWrite.All。
-2. 在 [OAuth2.go](graph/net/http/OAuth2.go) 中，将 `internationalClientID` 替换为自己的应用程序（客户端）ID（Client_ID），将 `internationalClientSecret` 替换为自己的客户端密钥 **值（Secret Value）**。然后用 Go 1.16 或更高版本编译 Ubuntu x86_64 二进制。
+1. 在Azure的App Registration中创建应用注册，将 `https://openlistapi.atlas.moe/onedrive/callback` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read` 和 offline_access、Files.ReadWrite.All。可替换为自己的APIPages。
+2. 在[OAuth2.go](graph/net/http/OAuth2.go)中，将 `internationalClientID` 替换为自己的应用程序（客户端）ID（Client_ID），将 `internationalClientSecret` 替换为自己的客户端密钥 **值（Secret Value）**。然后用Go 1.16或更高版本编译二进制。
 
    ```bash
-   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o LightUploader .
+   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o iODUploader .
    ```
 
-3. 在 [OpenList APIPages](https://openlistapi.atlas.moe) 选择 OneDrive 国际版，关闭「使用 OpenList 提供的参数」，填入同一应用的 Client_ID 和 Secret Value。完成登录后，复制页面显示的「刷新令牌（Refresh Token）」。
+3. 在[OpenList APIPages](https://openlistapi.atlas.moe)选择OneDrive国际版，关闭「使用 OpenList 提供的参数」，填入上一步创建你的应用注册的Client_ID和Secret Value。完成登录后，复制页面显示的「刷新令牌（Refresh Token）」。
 4. 将刷新令牌传给 `-a`。程序会在当前目录生成以账户名命名的 JSON 文件，供后续上传使用。
 
    ```bash
-   ./LightUploader -a "Refresh_Code"
-   ./LightUploader -c "账户名.json" -f "待上传文件"
+   ./iODUploader -a "Refresh_Code"
    ```
 
-LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET 在 OneDrive 国际版每次发起令牌请求时读取。首次运行 -a 会读取，后续上传需要刷新令牌时也会重新读取。正式程序使用 os.Getenv 读取当前进程的环境变量。值非空时，只替换该次请求发送给微软的 client_secret；值为空或未设置时，使用内置密钥。整个过程不会写入环境变量，也不会修改系统或当前 shell 的环境。
+iODUPLOADER_ONEDRIVE_CLIENT_SECRET在OneDrive国际版每次发起令牌请求时读取，是每次请求发送给微软的client_secret。整个过程不会写入环境变量，也不会修改系统或当前shell的环境。
 
 ## 使用
 ```c

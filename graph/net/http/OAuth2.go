@@ -17,44 +17,48 @@ import (
 )
 
 type Certificate struct {
-	Drive        string      `json:"Drive"`
-	RefreshToken string      `json:"RefreshToken"`
-	ThreadNum    int         `json:"ThreadNum"`
-	BlockSize    int         `json:"BlockSize"`
-	MainLand     bool        `json:"MainLand"`
-	Language     string      `json:"Language"`
-	TimeOut      int         `json:"TimeOut"`
-	BotKey       string      `json:"BotKey"`
-	UserID       string      `json:"UserID"`
-	Other        interface{} `json:"Other"`
+	RefreshToken string `json:"RefreshToken"`
+	ThreadNum    int    `json:"ThreadNum"`
+	BlockSize    int    `json:"BlockSize"`
+	Language     string `json:"Language"`
+	TimeOut      int    `json:"TimeOut"`
+	BotKey       string `json:"BotKey"`
+	UserID       string `json:"UserID"`
 }
 
-var GraphURL = "https://graph.microsoft.com/v1.0/me/"
-var TokenURL = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
-var Host = "login.microsoftonline.com"
-var isCN = false
 var mutex sync.Mutex
 var oauthHTTPClient = &http.Client{Timeout: 30 * time.Second}
 
 const (
-	internationalClientID     = "自己的Client_ID"
-	internationalClientSecret = "自己的Secret Value"
-	internationalRedirectURI  = "https://openlistapi.atlas.moe/onedrive/callback"
+	GraphURL                  = BaseURL + "/me/"
+	TokenURL                  = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+	oneDriveClientSecretEnv   = "IODUPLOADER_ONEDRIVE_CLIENT_SECRET"
+	internationalClientID     = "自己的client_id"
+	internationalClientSecret = "自己的secret_value"
+	internationalRedirectURI  = "http://localhost/onedrive-login"
 	oneDriveScope             = "offline_access User.Read Files.ReadWrite.All"
-
-	chinaClientID     = "4fbf37cf-dc83-4b60-b6c1-6230546e247b"
-	chinaClientSecret = "y-L73QIBxO_UmJvOVw8YMlX~8B_h4D6zzT"
-	chinaRedirectURI  = "http://localhost/onedrive-login"
 )
 
-func ChangeCNURL() {
-	GraphURL = "https://microsoftgraph.chinacloudapi.cn/v1.0/me/"
-	TokenURL = "https://login.chinacloudapi.cn/common/oauth2/v2.0/token"
-	Host = "login.chinacloudapi.cn"
-	isCN = true
-	BaseURL = "https://microsoftgraph.chinacloudapi.cn/v1.0"
+func LoadCertificate(path string) (Certificate, error) {
+	var info struct {
+		Certificate
+		Drive    string `json:"Drive"`
+		MainLand bool   `json:"MainLand"`
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Certificate{}, err
+	}
+	if err := json.Unmarshal(data, &info); err != nil {
+		return Certificate{}, err
+	}
+	if info.MainLand || (info.Drive != "" && info.Drive != "OneDrive") {
+		return Certificate{}, fmt.Errorf("only OneDrive international configurations are supported")
+	}
+	return info.Certificate, nil
 }
-func NewPassCheck(credential string, ms int, lang string) (string, error) {
+
+func NewPassCheck(credential string, personalAccount bool, lang string) (string, error) {
 	form, err := initialTokenForm(credential)
 	if err != nil {
 		return "", err
@@ -92,7 +96,7 @@ func NewPassCheck(credential string, ms int, lang string) (string, error) {
 		return "", fmt.Errorf("decode OneDrive account: %w", err)
 	}
 	name := profile.Mail
-	if ms == 1 || name == "" {
+	if personalAccount || name == "" {
 		name = profile.UserPrincipalName
 	}
 	if name == "" {
@@ -104,11 +108,9 @@ func NewPassCheck(credential string, ms int, lang string) (string, error) {
 
 	path := "./" + name + ".json"
 	info := Certificate{
-		Drive:        "OneDrive",
 		RefreshToken: token.RefreshToken,
 		ThreadNum:    3,
 		BlockSize:    10,
-		MainLand:     isCN,
 		Language:     lang,
 		TimeOut:      60,
 	}
@@ -190,30 +192,19 @@ func initialTokenForm(credential string) (url.Values, error) {
 		return nil, fmt.Errorf("OneDrive callback URL is missing a valid authorization code")
 	}
 
-	redirectURI := internationalRedirectURI
-	if isCN {
-		redirectURI = chinaRedirectURI
-	}
-	form := url.Values{
+	return url.Values{
 		"grant_type":   {"authorization_code"},
 		"code":         {query.Get("code")},
-		"redirect_uri": {redirectURI},
-	}
-	if !isCN {
-		form.Set("scope", oneDriveScope)
-	}
-	return form, nil
+		"redirect_uri": {internationalRedirectURI},
+		"scope":        {oneDriveScope},
+	}, nil
 }
 
 func refreshTokenForm(refreshToken string) url.Values {
-	form := url.Values{
+	return url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {refreshToken},
 	}
-	if isCN {
-		form.Set("scope", oneDriveScope)
-	}
-	return form
 }
 
 type oneDriveTokenResponse struct {
@@ -223,13 +214,11 @@ type oneDriveTokenResponse struct {
 }
 
 func requestToken(form url.Values) (oneDriveTokenResponse, error) {
-	clientID, clientSecret := internationalClientID, internationalClientSecret
-	if isCN {
-		clientID, clientSecret = chinaClientID, chinaClientSecret
-	} else if secret := os.Getenv("LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET"); secret != "" {
-		clientSecret = secret
+	clientSecret := os.Getenv(oneDriveClientSecretEnv)
+	if clientSecret == "" {
+		clientSecret = internationalClientSecret
 	}
-	form.Set("client_id", clientID)
+	form.Set("client_id", internationalClientID)
 	form.Set("client_secret", clientSecret)
 
 	var token oneDriveTokenResponse
@@ -238,7 +227,6 @@ func requestToken(form url.Values) (oneDriveTokenResponse, error) {
 		return token, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Host = Host
 	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return token, fmt.Errorf("contact Microsoft token endpoint: %w", err)
@@ -264,12 +252,8 @@ func refreshAccessToken(path string, Thread int, BlockSize int, Language string,
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	data, err := os.ReadFile(path)
+	info, err := LoadCertificate(path)
 	if err != nil {
-		log.Panicln(err)
-	}
-	var info Certificate
-	if err := json.Unmarshal(data, &info); err != nil {
 		log.Panicln(err)
 	}
 
@@ -293,7 +277,7 @@ func refreshAccessToken(path string, Thread int, BlockSize int, Language string,
 }
 
 func saveCertificate(path string, info Certificate) error {
-	file, err := os.CreateTemp(filepath.Dir(path), ".lightuploader-*.tmp")
+	file, err := os.CreateTemp(filepath.Dir(path), ".iODUploader-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -16,18 +17,23 @@ func (f oauthRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestOneDriveInternationalRefreshTokenSetupAndRotation(t *testing.T) {
-	const secretEnv = "LIGHTUPLOADER_ONEDRIVE_CLIENT_SECRET"
+	const secretEnv = "IODUPLOADER_ONEDRIVE_CLIENT_SECRET"
 	oldSecret, hadSecret := os.LookupEnv(secretEnv)
 	if err := os.Unsetenv(secretEnv); err != nil {
 		t.Fatal(err)
 	}
-	if hadSecret {
-		t.Cleanup(func() {
-			if err := os.Setenv(secretEnv, oldSecret); err != nil {
-				t.Error(err)
-			}
-		})
-	}
+	t.Cleanup(func() {
+		var err error
+		if hadSecret {
+			err = os.Setenv(secretEnv, oldSecret)
+		} else {
+			err = os.Unsetenv(secretEnv)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	const overrideSecret = "test-override"
 	inputToken := "initial+token%25&value=/"
 	rotatedToken := "rotated+token%25&value=/"
 	requests := make(chan string, 2)
@@ -40,10 +46,14 @@ func TestOneDriveInternationalRefreshTokenSetupAndRotation(t *testing.T) {
 				return
 			}
 			form := r.PostForm
+			wantSecret := internationalClientSecret
+			if form.Get("refresh_token") == rotatedToken {
+				wantSecret = overrideSecret
+			}
 			if r.Method != http.MethodPost ||
 				r.Header.Get("Content-Type") != "application/x-www-form-urlencoded" ||
 				form.Get("client_id") != internationalClientID ||
-				form.Get("client_secret") != internationalClientSecret ||
+				form.Get("client_secret") != wantSecret ||
 				form.Get("grant_type") != "refresh_token" || form.Get("code") != "" ||
 				form.Get("redirect_uri") != "" {
 				t.Error("the token request did not use the international application and refresh grant")
@@ -86,12 +96,15 @@ func TestOneDriveInternationalRefreshTokenSetupAndRotation(t *testing.T) {
 		}
 	}()
 
-	path, err := NewPassCheck(inputToken, 0, "zh-CN")
+	path, err := NewPassCheck(inputToken, false, "zh-CN")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if path != "./upload@example.org.json" || <-requests != inputToken {
 		t.Fatal("setup did not use the original token or produce the account configuration")
+	}
+	if err := os.Setenv(secretEnv, overrideSecret); err != nil {
+		t.Fatal(err)
 	}
 	if bearer := refreshAccessToken(path, 5, 10, "zh-CN", 60, "", ""); bearer != "upload-access" {
 		t.Fatal("subsequent refresh did not return the access token")
@@ -121,13 +134,42 @@ func TestOneDriveInternationalRefreshTokenSetupAndRotation(t *testing.T) {
 }
 
 func TestOneDriveInternationalAuthorizationCodeCallback(t *testing.T) {
-	form, err := initialTokenForm(internationalRedirectURI + "?code=A%2BB%26C%3D&state=example")
+	const callbackURI = "http://localhost/onedrive-login"
+	form, err := initialTokenForm(callbackURI + "?code=A%2BB%26C%3D&state=example")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if form.Get("grant_type") != "authorization_code" ||
 		form.Get("code") != "A+B&C=" ||
-		form.Get("redirect_uri") != internationalRedirectURI {
+		form.Get("redirect_uri") != callbackURI {
 		t.Fatal("callback did not produce the configured authorization code grant")
+	}
+}
+
+func TestLoadCertificateLegacyConfiguration(t *testing.T) {
+	cases := []struct {
+		name      string
+		data      string
+		wantError bool
+	}{
+		{"current", `{"RefreshToken":"test-token"}`, false},
+		{"international", `{"Drive":"OneDrive","MainLand":false,"RefreshToken":"test-token"}`, false},
+		{"21Vianet", `{"Drive":"OneDrive","MainLand":true,"RefreshToken":"test-token"}`, true},
+		{"Google Drive", `{"Drive":"GoogleDrive","RefreshToken":"test-token"}`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			info, err := LoadCertificate(path)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("LoadCertificate error = %v, want error: %t", err, tc.wantError)
+			}
+			if !tc.wantError && info.RefreshToken != "test-token" {
+				t.Fatal("the legacy OneDrive refresh token was not loaded")
+			}
+		})
 	}
 }

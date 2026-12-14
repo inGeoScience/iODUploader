@@ -4,14 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"main/fileutil"
-	http2 "main/graph/net/http"
 	"net/http"
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
+
+	"iODUploader/fileutil"
+	http2 "iODUploader/graph/net/http"
 )
 
 const (
@@ -107,7 +108,7 @@ func (rs *RestoreService) recoverableUpload(userID string, bearerToken string, c
 	return uploadResp
 }
 
-//Returns the restore session url for part file upload
+// Returns the restore session url for part file upload
 func (rs *RestoreService) getUploadSession(userID string, bearerToken string, conflictOption string, targetFolder string, filePath string) (map[string]interface{}, error) {
 	targetPath := strings.ReplaceAll(filepath.Join(targetFolder, filePath), "\\", "/")
 	uploadSessionPath := fmt.Sprintf(uploadSessionPath, userID, targetPath)
@@ -142,7 +143,7 @@ func (rs *RestoreService) getUploadSession(userID string, bearerToken string, co
 	return uploadSessionData, nil
 }
 
-//Uploads the file part to Onedrive
+// Uploads the file part to Onedrive
 func (rs *RestoreService) uploadFilePart(uploadURL string, filePath string, bearerToken string, filePart []byte, startOffset int64, isLastPart bool) (*http.Response, error) {
 	//This is required for Content-Range header key
 	fileSizeInBytes, err := fileutil.GetFileSize(filePath)
@@ -170,7 +171,7 @@ func (rs *RestoreService) uploadFilePart(uploadURL string, filePath string, bear
 	return resp, nil
 }
 
-//Returns header for upload session API
+// Returns header for upload session API
 func getRessumableUploadSessionHeader(accessToken string) map[string]string {
 	//As a work around for now, ultimately this will be recived as a part of restore xml
 	bearerToken := fmt.Sprintf("bearer %s", accessToken)
@@ -180,7 +181,7 @@ func getRessumableUploadSessionHeader(accessToken string) map[string]string {
 	}
 }
 
-//Returns headers for recoverable actual upload as file parts
+// Returns headers for recoverable actual upload as file parts
 func getRessumableUploadHeader(fileSizeInBytes int64, accessToken string, startOffset int64, isLastChunk bool, lastChunkSize int64) map[string]string {
 	var cRange string
 	var cLength string
@@ -202,7 +203,7 @@ func getRessumableUploadHeader(fileSizeInBytes int64, accessToken string, startO
 	}
 }
 
-//Returns the expected body for creating file upload session to onedrive
+// Returns the expected body for creating file upload session to onedrive
 func getRessumableSessionBody(filePath string, conflictOption string) (string, error) {
 	bodyMap := map[string]string{"@microsoft.graph.conflictBehavior": conflictOption, "description": "", "name": filePath}
 	jsonBody, err := json.Marshal(bodyMap)

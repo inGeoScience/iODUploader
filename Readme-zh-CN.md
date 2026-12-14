@@ -2,7 +2,7 @@
 
 本项目是在萌咖[OneDriveUploader](https://github.com/MoeClub/OneList/tree/master/OneDriveUploader)和gaowanliang[LightUploader](https://github.com/gaowanliang/LightUploader)基础上改进的轻量上传工具。
 
-本改进版仅支持OneDrive国际版，OAuth授权和刷新令牌获取均基于[OpenList APIPages]([https://github.com/inGeoScience/OpenList-APIPages](https://github.com/OpenListTeam/OpenList-APIPages))，该服务可自行搭建。
+本改进版仅支持OneDrive国际版，支持使用自己的app registration。
 
 - 支持上传文件和文件夹到指定目录,并保持上传前的目录结构.
 - 支持命令参数使用, 方便外部程序调用.
@@ -13,28 +13,28 @@
 
 ## OneDrive 国际版授权
 
-1. 在Azure的App Registration中创建应用注册，将 `https://openlistapi.atlas.moe/onedrive/callback` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read` 和 offline_access、Files.ReadWrite.All。可替换为自己的APIPages。
+1. 在 Azure 的 App Registration 中创建应用注册，将 `http://localhost/onedrive-login` 添加为 Web 回调地址，并授予 Microsoft Graph 委托权限 `User.Read`、`offline_access` 和 `Files.ReadWrite.All`。
 2. 在[OAuth2.go](graph/net/http/OAuth2.go)中，将 `internationalClientID` 替换为自己的应用程序（客户端）ID（Client_ID），将 `internationalClientSecret` 替换为自己的客户端密钥 **值（Secret Value）**。然后用Go 1.16或更高版本编译二进制。
 
    ```bash
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o iODUploader .
    ```
 
-3. 在[OpenList APIPages](https://openlistapi.atlas.moe)选择OneDrive国际版，关闭「使用 OpenList 提供的参数」，填入上一步创建你的应用注册的Client_ID和Secret Value。完成登录后，复制页面显示的「刷新令牌（Refresh Token）」。
-4. 将刷新令牌传给 `-a`。程序会在当前目录生成以账户名命名的 JSON 文件，供后续上传使用。
+3. 使用 `http://localhost/onedrive-login` 作为授权请求的回调地址，完成登录后复制包含 `http://localhost` 的完整回调 URL。
+4. 将完整回调 URL 或刷新令牌传给 `-a`。程序会在当前目录生成以账户名命名的 JSON 文件，供后续上传使用。
 
    ```bash
-   ./iODUploader -a "Refresh_Code"
+   ./iODUploader -a "http://localhost/onedrive-login?code=AUTHORIZATION_CODE"
    ```
 
-iODUPLOADER_ONEDRIVE_CLIENT_SECRET在OneDrive国际版每次发起令牌请求时读取，是每次请求发送给微软的client_secret。整个过程不会写入环境变量，也不会修改系统或当前shell的环境。
+设置环境变量 `IODUPLOADER_ONEDRIVE_CLIENT_SECRET` 可覆盖编译时设置的客户端密钥。程序在每次请求令牌时读取该变量。
 
 ## 使用
 ```c
-Usage of LightUploader:
+Usage of iODUploader:
   -a string
-        // OpenList APIPages 获取的 OneDrive 刷新令牌
-  -b string
+        // OneDrive 刷新令牌或包含 code 的完整回调 URL
+  -b int
         // 自定义上传分块大小, 可以提高网络吞吐量, 受限于磁盘性能和网络速度.
   -c string
         // 配置文件路径
@@ -45,7 +45,7 @@ Usage of LightUploader:
         // 软件语言
   -f string
         // *必要参数, 要上传的文件或文件夹
-  -t string
+  -t int
         // 线程数, 同时上传文件的个数. 默认: 3
   -to int
         //单个数据包超时时间，默认为60s
@@ -53,23 +53,24 @@ Usage of LightUploader:
         //使用Telegram机器人实时监控上传，此处需填写机器人的access token，形如123456789:xxxxxxxxx，输入时需使用双引号包裹。当写入内容为“1”时，使用配置文件中的BotKey和UserID作为载入项
   -uid string
         // 使用Telegram机器人实时监控上传，此处需填写接收人的userID，形如123456789
+  -v int
+        // 国际版账户类型，0 为企业版，1 为个人版，默认为 0
   -m int
         // 选择模式，0为替换网盘中同名文件，1为跳过，默认为0
 ```
 
 ## 配置
+
+旧版 OneDrive 国际版 JSON 配置可直接使用。
+
 ```jsonc
 {
-    // 网盘类型
-    "Drive":"OneDrive",
     // 授权令牌
     "RefreshToken": "1234564567890ABCDEF",
     // 最大线程数.(同时上传文件的数量)
     "ThreadNum": 2,
     // 最大上传分块大小.(每次上传文件的最大分块大小,网络不好建议调低. 单位:MB)
     "BlockSize": 10,
-    // 国际版使用 false
-    "MainLand": false,
     //软件语言
     "Language": "zh-CN",
     //超时时间
@@ -87,31 +88,31 @@ Usage of LightUploader:
 # 一些示例:
 
 # 将同目录下的 mm00.jpg 文件上传到 OneDrive 网盘根目录
-LightUploader -c xxx.json -f "mm00.jpg"
+iODUploader -c xxx.json -f "mm00.jpg"
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录
-LightUploader -c xxx.json -f "Download" 
+iODUploader -c xxx.json -f "Download" 
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘Test目录中
-LightUploader -c xxx.json -f "Download" -r "Test"
+iODUploader -c xxx.json -f "Download" -r "Test"
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录中, 使用 10 线程
-LightUploader -c xxx.json -t 10 -f "Download" 
+iODUploader -c xxx.json -t 10 -f "Download" 
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录中, 使用 10 线程，并跳过同名文件
-LightUploader -c xxx.json -t 10 -f "Download" -m 1
+iODUploader -c xxx.json -t 10 -f "Download" -m 1
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录中, 使用 10 线程，同时设置超时时间为30秒
-LightUploader -c xxx.json -t 10 -f "Download" -to 30
+iODUploader -c xxx.json -t 10 -f "Download" -to 30
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录中, 使用 10 线程，同时使用 Telegram Bot 实时监控上传进度
-LightUploader -c xxx.json -t 10 -f "Download" -tgbot "123456:xxxxxxxx" -uid 123456789
+iODUploader -c xxx.json -t 10 -f "Download" -tgbot "123456:xxxxxxxx" -uid 123456789
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录中, 使用 10 线程，同时使用配置文件中的 Telegram Bot 参数载入程序实时监控上传进度（前提是配置文件中含有Telegram Bot 的参数）
-LightUploader -c xxx.json -t 10 -f "Download" -tgbot "1"
+iODUploader -c xxx.json -t 10 -f "Download" -tgbot "1"
 
 # 将同目录下的 Download 文件夹上传到 OneDrive 网盘根目录中, 使用 15 线程, 并设置分块大小为 20M
-LightUploader -c xxx.json -t 15 -b 20 -f "Download" 
+iODUploader -c xxx.json -t 15 -b 20 -f "Download" 
 
 ```
 

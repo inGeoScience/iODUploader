@@ -4,16 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/buger/jsonparser"
 	"io/ioutil"
 	"log"
-	"main/fileutil"
-	httpLocal "main/graph/net/http"
 	"net/http"
 	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/buger/jsonparser"
+
+	"iODUploader/fileutil"
+	httpLocal "iODUploader/graph/net/http"
 )
 
 const (
@@ -59,12 +61,12 @@ func (rs *RestoreService) GetDriveItem(userId string, bearerToken string, target
 // SimpleUploadToOriginalLoc allows you to provide the contents of a new file or update the
 // contents of an existing file in a single API call. This method only supports
 // files up to 4MB in size. For larger files use ResembleUpload().
-//SimpleUploadToOriginalLoc 允许您在单个API调用中提供新文件的内容或更新现有文件的内容。此方法只支持4MB大小的文件。
-//对于较大的文件，请使用ResembleUpload()。
-//@userId will be extracted as sent from the restore input xml
-//@bearerToken will be extracted as sent from the restore input xml
-//@filePath will be extracted from the file hierarchy the needs to be restored
-//@fileInfo it is the file info struct that contains the actual file reference and the size_type
+// SimpleUploadToOriginalLoc 允许您在单个API调用中提供新文件的内容或更新现有文件的内容。此方法只支持4MB大小的文件。
+// 对于较大的文件，请使用ResembleUpload()。
+// @userId will be extracted as sent from the restore input xml
+// @bearerToken will be extracted as sent from the restore input xml
+// @filePath will be extracted from the file hierarchy the needs to be restored
+// @fileInfo it is the file info struct that contains the actual file reference and the size_type
 func (rs *RestoreService) SimpleUploadToOriginalLoc(userId string, bearerToken string, conflictOption string, targetFolder string, filePath string, fileInfo fileutil.FileInfo, sendMsg func(text string), locText func(text string) string, username string) interface{} {
 	if fileInfo.SizeType == fileutil.SizeTypeLarge {
 		//For Large file type use resemble onedrive upload API
@@ -123,9 +125,9 @@ func (rs *RestoreService) SimpleUploadToOriginalLoc(userId string, bearerToken s
 // SimpleUploadToAlternateLoc allows you to provide the contents of a new file or update the
 // contents of an existing file in a single API call. This method only supports
 // files up to 4MB in size. For larger files use ResumableUpload().
-//@userId will be extracted as sent from the restore input xml
-//@filePath will be extracted from the file hierarchy the needs to be restored
-//@fileInfo it is the file info struct that contains the actual file reference and the size_type
+// @userId will be extracted as sent from the restore input xml
+// @filePath will be extracted from the file hierarchy the needs to be restored
+// @fileInfo it is the file info struct that contains the actual file reference and the size_type
 func (rs *RestoreService) SimpleUploadToAlternateLoc(altUserId string, bearerToken string, targetFolder string, conflictOption string, filePath string, fileInfo fileutil.FileInfo, sendMsg func(text string), locText func(text string) string, username string) interface{} {
 	if fileInfo.SizeType == fileutil.SizeTypeLarge {
 		//For Large file type use resemble onedrive upload API
@@ -161,7 +163,7 @@ func (rs *RestoreService) SimpleUploadToAlternateLoc(altUserId string, bearerTok
 	}
 }
 
-//Get response as string
+// Get response as string
 func readRespAsString(resp *http.Response) string {
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {

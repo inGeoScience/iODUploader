@@ -5,17 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"main/fileutil"
 	"net/http"
 	"net/url"
 	"os"
+
+	"iODUploader/fileutil"
 )
 
 const (
 	statusInsufficientStorage int = 507
 )
 
-var BaseURL = "https://graph.microsoft.com/v1.0"
+const BaseURL = "https://graph.microsoft.com/v1.0"
 
 // OneDrive is the entry point for the client. It manages the communication with
 // Microsoft OneDrive Graph API
@@ -123,7 +124,7 @@ func (od *OneDrive) NewRequest(method, uri string, requestHeaders map[string]str
 	return req, nil
 }
 
-//Execute request
+// Execute request
 func (od *OneDrive) Do(req *http.Request) (*http.Response, error) {
 	resp, err := od.Client.Do(req)
 	//log.Panicf("%+v\n%+v", resp, err)

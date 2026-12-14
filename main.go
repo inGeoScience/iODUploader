@@ -1,16 +1,10 @@
 package main
 
 import (
-	"bufio"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io/ioutil"
 	"log"
-	"main/api/restore/upload"
-	"main/fileutil"
-	"main/googledrive"
-	httpLocal "main/graph/net/http"
 	"net/http"
 	"net/url"
 	"os"
@@ -23,16 +17,13 @@ import (
 
 	"github.com/buger/jsonparser"
 	"github.com/gosuri/uilive"
+
+	"iODUploader/api/restore/upload"
+	"iODUploader/fileutil"
+	httpLocal "iODUploader/graph/net/http"
 )
 
 var loc Loc
-
-func ApplyForNewPass(credential string, ms int) (string, error) {
-	if ms == 2 {
-		httpLocal.ChangeCNURL()
-	}
-	return httpLocal.NewPassCheck(credential, ms, lang)
-}
 
 func Upload(infoPath string, filePath string, targetFolder string, threads int, sendMsg func() (func(text string), string, string), locText func(text string) string) {
 
@@ -274,13 +265,12 @@ func main() {
 	var credential string
 	var configFile string
 	var folder string
-	var ms int
 	var targetFolder string
 
 	// StringVar用指定的名称、控制台参数项目、默认值、使用信息注册一个string类型flag，并将flag的值保存到p指向的变量
 
 	flag.StringVar(&credential, "a", "", "OneDrive refresh token from https://openlistapi.atlas.moe or OAuth callback URL")
-	flag.IntVar(&ms, "v", 0, "Select the version, where 0 is the business version, 1 is the personal version (home version), 2 is 21vianet (CN) version, 3 is Google Drive. The default is 0")
+	accountType := flag.Int("v", 0, "OneDrive international account type: 0 for business, 1 for personal")
 	flag.StringVar(&configFile, "c", "", "Authorize config file location")
 	flag.StringVar(&folder, "f", "", "Files / folders to upload")
 	flag.IntVar(&thread, "t", 3, "The number of threads")
@@ -293,24 +283,15 @@ func main() {
 	flag.StringVar(&lang, "l", "en", "Set the software language, English by default")
 	// 从arguments中解析注册的flag。必须在所有flag都注册好而未访问其值时执行。未注册却使用flag -help时，会返回ErrHelp。
 	flag.Parse()
+	if *accountType != 0 && *accountType != 1 {
+		log.Fatal("invalid -v value: use 0 (business) or 1 (personal) for OneDrive international")
+	}
 
 	loc = Loc{}
 	if configFile != "" && folder != "" {
-		filePtr, err := os.Open(configFile)
+		info, err := httpLocal.LoadCertificate(configFile)
 		if err != nil {
-			log.Panicln(err)
-		}
-		defer filePtr.Close()
-		var info httpLocal.Certificate
-		// 创建json解码器
-		decoder := json.NewDecoder(filePtr)
-		err = decoder.Decode(&info)
-		if err != nil {
-			log.Panicln(err.Error())
-		}
-
-		if info.MainLand {
-			httpLocal.ChangeCNURL()
+			log.Fatalf("load OneDrive configuration: %v", err)
 		}
 
 		if info.Language != "en" && lang == "en" {
@@ -360,29 +341,12 @@ func main() {
 		if botKey != "" && _UserID != "" {
 			sendMsg = botSend(botKey, _UserID, fmt.Sprintf(loc.print("startToUpload"), folder, fileutil.Byte2Readable(float64(size))))
 		}
-		switch info.Drive {
-		case "OneDrive":
-			Upload(strings.ReplaceAll(configFile, "\\", "/"), strings.ReplaceAll(folder, "\\", "/"), targetFolder, thread, func() (func(text string), string, string) {
-				if botKey != "" && _UserID != "" {
-					return updateOutput, botKey, _UserID
-				} else {
-					return updateOutput, "", ""
-				}
-			}, func(text string) string {
-				return loc.print(text)
-			})
-		case "GoogleDrive":
-			googledrive.Upload(strings.ReplaceAll(configFile, "\\", "/"), strings.ReplaceAll(folder, "\\", "/"), func() (func(text string), string, string, func(string, string, string) func(string)) {
-				if botKey != "" && _UserID != "" {
-					return updateOutput, botKey, _UserID, botSend
-				} else {
-					return updateOutput, "", "", nil
-				}
-			}, func(text string) string {
-				return loc.print(text)
-			}, thread, block, lang, timeOut, botKey, _UserID)
-
-		}
+		Upload(strings.ReplaceAll(configFile, "\\", "/"), strings.ReplaceAll(folder, "\\", "/"), targetFolder, thread, func() (func(text string), string, string) {
+			if botKey != "" && _UserID != "" {
+				return updateOutput, botKey, _UserID
+			}
+			return updateOutput, "", ""
+		}, loc.print)
 
 		cost := time.Now().Unix() - startTime
 		speed := fileutil.Byte2Readable(float64(size) / float64(cost))
@@ -394,22 +358,9 @@ func main() {
 	} else {
 		loc.init(lang)
 		if credential == "" {
-			if ms != 3 {
-				flag.PrintDefaults()
-			} else {
-				log.Printf(loc.print("googleDriveGetAccess"), googledrive.GetURL())
-				inputReader := bufio.NewReader(os.Stdin)
-				code, err := inputReader.ReadString('\n')
-				if err != nil {
-					fmt.Println("There ware errors reading,exiting program.")
-					return
-				}
-				mail := googledrive.CreateNewInfo(code, lang)
-				log.Println(loc.print("googleDriveOAuthFileCreateSuccess") + mail)
-			}
-
+			flag.PrintDefaults()
 		} else {
-			configPath, err := ApplyForNewPass(credential, ms)
+			configPath, err := httpLocal.NewPassCheck(credential, *accountType == 1, lang)
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -425,7 +376,7 @@ func main() {
 SET CGO_ENABLED=0
 $env:GOOS="linux"
 SET GOARCH=amd64
-go build -o LightUploader .
+go build -o iODUploader .
 /usr/local/bin
 
 set HTTPS_PROXY=http://127.0.0.1:2334

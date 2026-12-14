@@ -20,7 +20,10 @@
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -o iODUploader .
    ```
 
-3. 使用 `http://localhost/onedrive-login` 作为授权请求的回调地址，完成登录后复制包含 `http://localhost` 的完整回调 URL。
+3. 使用 `http://localhost/onedrive-login` 作为授权请求的回调地址，通过下面的链接登录，完成登录后复制包含 `http://localhost` 的完整回调 URL。需要替换为自己的客户端ID
+   ```bash
+   https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=自己的客户端ID&response_type=code&redirect_uri=http://localhost/onedrive-login&response_mode=query&scope=offline_access%20User.Read%20Files.ReadWrite.All
+   ```
 4. 将完整回调 URL 或刷新令牌传给 `-a`。程序会在当前目录生成以账户名命名的 JSON 文件，供后续上传使用。
 
    ```bash
